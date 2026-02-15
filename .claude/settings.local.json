@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm create:*)",
+      "Bash(package.json:*)",
+      "Bash(.gitignore:*)",
+      "Bash(index.html:*)",
+      "Bash(vite.config.js:*)",
+      "Bash(postcss.config.js:*)",
+      "Bash(tailwind.config.js:*)",
+      "Bash(components.json:*)",
+      "Bash(src/index.css:*)",
+      "Bash(src/lib/utils.js:*)",
+      "Bash(src/main.jsx:*)",
+      "Bash(src/App.jsx:*)",
+      "Bash(npm install:*)",
+      "Bash(src/utils/localStorage.js:*)",
+      "Bash(src/utils/dateHelpers.js:*)",
+      "Bash(src/utils/searchHelpers.js:*)",
+      "Bash(src/hooks/useLocalStorage.js:*)",
+      "Bash(src/hooks/useDebounce.js:*)",
+      "Bash(src/hooks/useReminders.js:*)",
+      "Bash(src/store/notesStore.js:*)",
+      "Bash(npx shadcn@latest add:*)",
+      "Bash(jsconfig.json:*)",
+      "Bash(src/components/notes/NoteCard.jsx:*)",
+      "Bash(src/components/notes/NoteList.jsx:*)",
+      "Bash(src/components/search/SearchBar.jsx:*)",
+      "Bash(src/components/search/FilterPanel.jsx:*)",
+      "Bash(src/components/notes/NoteEditor.jsx:*)",
+      "Bash(src/components/reminders/ReminderForm.jsx:*)",
+      "Bash(README.md:*)"
+    ]
+  }
+}

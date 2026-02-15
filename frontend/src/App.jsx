@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNotesStore } from './store/notesStore'
-import { useLocalStorage } from './hooks/useLocalStorage'
+import { useAuthStore } from './store/authStore'
 import { useReminders } from './hooks/useReminders'
 import { useDebounce } from './hooks/useDebounce'
 import { Button } from './components/ui/button'
@@ -18,22 +18,27 @@ import { NoteEditor } from './components/notes/NoteEditor'
 import { NotePreview } from './components/notes/NotePreview'
 import { SearchBar } from './components/search/SearchBar'
 import { FilterPanel } from './components/search/FilterPanel'
-import { Plus, FileText } from 'lucide-react'
+import { Plus, FileText, LogOut, Loader2 } from 'lucide-react'
 
 function App() {
   const [mode, setMode] = useState('list') // 'list', 'edit', 'view'
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [noteToDelete, setNoteToDelete] = useState(null)
   const [searchInput, setSearchInput] = useState('')
-  
-  // Zustand store
+
+  // Auth store
+  const { user, logout } = useAuthStore()
+
+  // Notes store
   const notes = useNotesStore((state) => state.notes)
   const selectedNoteId = useNotesStore((state) => state.selectedNoteId)
   const searchQuery = useNotesStore((state) => state.searchQuery)
   const selectedTags = useNotesStore((state) => state.selectedTags)
   const sortBy = useNotesStore((state) => state.sortBy)
   const viewMode = useNotesStore((state) => state.viewMode)
-  
+  const isLoading = useNotesStore((state) => state.isLoading)
+
+  const fetchNotes = useNotesStore((state) => state.fetchNotes)
   const addNote = useNotesStore((state) => state.addNote)
   const updateNote = useNotesStore((state) => state.updateNote)
   const deleteNote = useNotesStore((state) => state.deleteNote)
@@ -47,14 +52,18 @@ function App() {
   const setViewMode = useNotesStore((state) => state.setViewMode)
   const setReminder = useNotesStore((state) => state.setReminder)
   const removeReminder = useNotesStore((state) => state.removeReminder)
-  
+
   const getFilteredNotes = useNotesStore((state) => state.getFilteredNotes)
   const getAllTags = useNotesStore((state) => state.getAllTags)
   const getSelectedNote = useNotesStore((state) => state.getSelectedNote)
-  
+
   // Initialize hooks
-  useLocalStorage(useNotesStore)
   useReminders()
+
+  // Fetch notes on mount
+  useEffect(() => {
+    fetchNotes()
+  }, [fetchNotes])
   
   // Debounce search
   const debouncedSearch = useDebounce(searchInput, 300)
@@ -84,33 +93,37 @@ function App() {
     setMode('view')
   }
   
-  const handleSaveNote = (noteData) => {
-    if (noteData.id) {
-      // Update existing note
-      updateNote(noteData.id, {
-        title: noteData.title,
-        content: noteData.content,
-        tags: noteData.tags,
-      })
-      
-      // Handle reminder
-      if (noteData.reminder) {
-        setReminder(noteData.id, noteData.reminder.date)
+  const handleSaveNote = async (noteData) => {
+    try {
+      if (noteData.id) {
+        // Update existing note
+        await updateNote(noteData.id, {
+          title: noteData.title,
+          content: noteData.content,
+          tags: noteData.tags,
+        })
+
+        // Handle reminder
+        if (noteData.reminder) {
+          await setReminder(noteData.id, noteData.reminder.date)
+        } else {
+          await removeReminder(noteData.id)
+        }
       } else {
-        removeReminder(noteData.id)
+        // Create new note
+        await addNote(
+          noteData.title,
+          noteData.content,
+          noteData.tags,
+          noteData.reminder
+        )
       }
-    } else {
-      // Create new note
-      const newId = addNote(
-        noteData.title,
-        noteData.content,
-        noteData.tags,
-        noteData.reminder
-      )
+
+      setMode('list')
+      clearSelection()
+    } catch (error) {
+      console.error('Error saving note:', error)
     }
-    
-    setMode('list')
-    clearSelection()
   }
   
   const handleDeleteNote = (id) => {
@@ -118,12 +131,16 @@ function App() {
     setDeleteDialogOpen(true)
   }
   
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (noteToDelete) {
-      deleteNote(noteToDelete)
-      setDeleteDialogOpen(false)
-      setNoteToDelete(null)
-      setMode('list')
+      try {
+        await deleteNote(noteToDelete)
+        setDeleteDialogOpen(false)
+        setNoteToDelete(null)
+        setMode('list')
+      } catch (error) {
+        console.error('Error deleting note:', error)
+      }
     }
   }
   
@@ -144,13 +161,21 @@ function App() {
                 <h1 className="text-3xl font-bold">Notes App</h1>
                 <p className="text-sm text-muted-foreground">
                   {notes.length} {notes.length === 1 ? 'nota' : 'notas'}
+                  {user && user.name && ` • ${user.name}`}
+                  {user && user.email && !user.name && ` • ${user.email}`}
                 </p>
               </div>
             </div>
-            <Button onClick={handleNewNote}>
-              <Plus className="h-4 w-4 mr-2" />
-              Nueva Nota
-            </Button>
+            <div className="flex gap-2">
+              <Button onClick={handleNewNote}>
+                <Plus className="h-4 w-4 mr-2" />
+                Nueva Nota
+              </Button>
+              <Button variant="outline" onClick={logout}>
+                <LogOut className="h-4 w-4 mr-2" />
+                Salir
+              </Button>
+            </div>
           </div>
           
           {mode === 'list' && (
@@ -178,7 +203,14 @@ function App() {
         
         {/* Main Content */}
         <div className="flex-1 min-h-0">
-          {mode === 'list' && (
+          {isLoading ? (
+            <div className="flex items-center justify-center h-full">
+              <div className="flex flex-col items-center gap-2">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="text-sm text-muted-foreground">Cargando notas...</p>
+              </div>
+            </div>
+          ) : mode === 'list' ? (
             <NoteList
               notes={filteredNotes}
               viewMode={viewMode}
@@ -187,7 +219,7 @@ function App() {
               onPin={togglePinNote}
               onSelect={handleViewNote}
             />
-          )}
+          ) : null}
           
           {mode === 'edit' && (
             <NoteEditor
